@@ -124,11 +124,6 @@ class BedMesh:
         self.gcode.register_command(
             'BED_MESH_CHECK', self.cmd_BED_MESH_CHECK,
             desc=self.cmd_BED_MESH_CHECK_help)
-        self.gcode.register_command(
-            "BED_MESH_CHECK",
-            self.cmd_BED_MESH_CHECK,
-            desc=self.cmd_BED_MESH_CHECK_help,
-        )
         # Register dump webhooks
         webhooks = self.printer.lookup_object('webhooks')
         webhooks.register_endpoint(

@@ -52,7 +52,14 @@ class CartKinematics:
                     self.dual_carriage_axis)
             rails = (rails[:self.dual_carriage_axis] +
                      [primary_rail] + rails[self.dual_carriage_axis+1:])
-        return [stepper_positions[rail.get_name()] for rail in rails]
+        pos = [stepper_positions[rail.get_name()] for rail in rails]
+        if self.dc_module:
+            # Apply inverse of dual carriage transform
+            scale, offset = self.dc_module.get_transform(primary_rail)
+            if scale:
+                pos[self.dual_carriage_axis] = (
+                    (pos[self.dual_carriage_axis] - offset) / scale)
+        return pos
     def update_limits(self, i, range):
         l, h = self.limits[i]
         # Only update limits if this axis was already homed,

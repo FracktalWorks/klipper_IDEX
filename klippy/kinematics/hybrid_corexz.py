@@ -52,7 +52,17 @@ class HybridCoreXZKinematics:
         pos = [stepper_positions[rail.get_name()] for rail in self.rails]
         if (self.dc_module is not None and 'PRIMARY' == \
                     self.dc_module.get_status()['carriage_1']):
-            return [pos[3] - pos[2], pos[1], pos[2]]
+            # T1 is active, apply inverse of dual carriage transform
+            # For corexz b'+': stepper_pos = transformed_X + Z
+            # First undo corexz to get transformed_X, then undo transform
+            primary_rail = self.dc_module.get_primary_rail(0)
+            scale, offset = self.dc_module.get_transform(primary_rail)
+            transformed_x = pos[3] - pos[2]  # Undo corexz: get transformed_X
+            if scale:
+                x = (transformed_x - offset) / scale  # Undo transform
+            else:
+                x = transformed_x
+            return [x, pos[1], pos[2]]
         else:
             return [pos[0] + pos[2], pos[1], pos[2]]
     def update_limits(self, i, range):

@@ -61,15 +61,11 @@ class FracktalHybridCoreXYKinematics:
                     self.rails[3].steppers[1].setup_itersolve('corexy_stepper_alloc', b'+')
                 if len(self.rails[3].steppers)>2:
                     raise self.error("Unexpected stepper configuration")
-            dc_rail_0 = idex_modes.DualCarriagesRail(
-                    self.rails[0], axis=0, active=True)
-            dc_rail_1 = idex_modes.DualCarriagesRail(
-                    self.rails[3], axis=0, active=False)
             self.dc_module = idex_modes.DualCarriages(
-                    dc_config, dc_rail_0, dc_rail_1, axis=0)
+                    self.printer, [self.rails[0]], [self.rails[3]], axes=[0],
+                    safe_dist=dc_config.getfloat('safe_distance', None, minval=0.))
         for s in self.get_steppers():
             s.set_trapq(toolhead.get_trapq())
-            toolhead.register_step_generator(s.generate_steps)
         self.printer.register_event_handler("stepper_enable:motor_off",
                                                     self._motor_off)
         # Setup boundary checks
@@ -85,10 +81,21 @@ class FracktalHybridCoreXYKinematics:
         pos = [stepper_positions[rail.get_name()] for rail in self.rails]
         if (self.dc_module is not None and 'PRIMARY' == \
                     self.dc_module.get_status()['carriage_1']):
+            # T1 is active, apply inverse of dual carriage transform
+            # First undo corexy to get transformed_X, then undo transform
+            primary_rail = self.dc_module.get_primary_rail(0)
+            scale, offset = self.dc_module.get_transform(primary_rail)
             if self.inverted == False:
-                return [pos[3] - pos[1], pos[1], pos[2]]
+                # T1 uses b'+': stepper_pos = transformed_X + Y
+                transformed_x = pos[3] - pos[1]
             else:
-                return [pos[3] + pos[1], pos[1], pos[2]]
+                # T1 uses b'-': stepper_pos = transformed_X - Y
+                transformed_x = pos[3] + pos[1]
+            if scale:
+                x = (transformed_x - offset) / scale
+            else:
+                x = transformed_x
+            return [x, pos[1], pos[2]]
         else:
             if self.inverted == False:
                 return [pos[0] + pos[1], pos[1], pos[2]]
@@ -103,12 +110,13 @@ class FracktalHybridCoreXYKinematics:
     def set_position(self, newpos, homing_axes):
         for i, rail in enumerate(self.rails):
             rail.set_position(newpos)
-            for axis in homing_axes:
-                if self.dc_module and axis == self.dc_module.axis:
-                    rail = self.dc_module.get_primary_rail().get_rail()
-                else:
-                    rail = self.rails[axis]
-                self.limits[axis] = rail.get_range()
+        for axis_name in homing_axes:
+            axis = "xyz".index(axis_name)
+            if self.dc_module and axis == 0:
+                rail = self.dc_module.get_primary_rail(axis)
+            else:
+                rail = self.rails[axis]
+            self.limits[axis] = rail.get_range()
     def note_z_not_homed(self):
         # Helper for Safe Z Home
         self.limits[2] = (1.0, -1.0)
@@ -127,7 +135,7 @@ class FracktalHybridCoreXYKinematics:
     def home(self, homing_state):
         for axis in homing_state.get_axes():
             if self.dc_module is not None and axis == 0:
-                self.dc_module.home(homing_state)
+                self.dc_module.home(homing_state, axis)
             else:
                 self.home_axis(homing_state, axis, self.rails[axis])
     def _motor_off(self, print_time):
