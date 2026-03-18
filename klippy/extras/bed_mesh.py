@@ -122,9 +122,6 @@ class BedMesh:
             'BED_MESH_OFFSET', self.cmd_BED_MESH_OFFSET,
             desc=self.cmd_BED_MESH_OFFSET_help)
         self.gcode.register_command(
-            'BED_MESH_CHECK', self.cmd_BED_MESH_CHECK,
-            desc=self.cmd_BED_MESH_CHECK_help)
-        self.gcode.register_command(
             "BED_MESH_CHECK",
             self.cmd_BED_MESH_CHECK,
             desc=self.cmd_BED_MESH_CHECK_help,
