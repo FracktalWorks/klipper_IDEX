@@ -10,7 +10,9 @@ import logging
 import stepper
 from . import idex_modes
 
-# The hybrid-corexy kinematic is also known as Markforged kinematics. Modified to have same kinematis as coreXY with extra two Y axis steppers for high accels in Y.
+# The hybrid-corexy kinematic is also known as Markforged kinematics.
+# Modified to have same kinematics as coreXY with extra two Y axis steppers
+# for high accels in Y.
 class FracktalHybridCoreXYKinematics:
     def __init__(self, toolhead, config):
         self.printer = config.get_printer()
@@ -25,16 +27,16 @@ class FracktalHybridCoreXYKinematics:
             self.rails[1].get_endstops()[0][0].add_stepper(s)
         if self.inverted == False:
             self.rails[0].steppers[0].setup_itersolve('corexy_stepper_alloc', b'-')
-            if len(self.rails[0].steppers)==2:
+            if len(self.rails[0].steppers) == 2:
                 self.rails[0].steppers[1].setup_itersolve('corexy_stepper_alloc', b'+')
-            if len(self.rails[0].steppers)>2:
-                raise self.error("Unexpected stepper configuration")
+            if len(self.rails[0].steppers) > 2:
+                raise config.error("Unexpected stepper configuration")
         else:
             self.rails[0].steppers[0].setup_itersolve('corexy_stepper_alloc', b'+')
-            if len(self.rails[0].steppers)==2:
+            if len(self.rails[0].steppers) == 2:
                 self.rails[0].steppers[1].setup_itersolve('corexy_stepper_alloc', b'-')
-            if len(self.rails[0].steppers)>2:
-                raise self.error("Unexpected stepper configuration")
+            if len(self.rails[0].steppers) > 2:
+                raise config.error("Unexpected stepper configuration")
         self.rails[1].setup_itersolve('cartesian_stepper_alloc', b'y')
         self.rails[2].setup_itersolve('cartesian_stepper_alloc', b'z')
         ranges = [r.get_range() for r in self.rails]
@@ -51,21 +53,22 @@ class FracktalHybridCoreXYKinematics:
                 self.rails[1].get_endstops()[0][0].add_stepper(s)
             if self.inverted == False:
                 self.rails[3].steppers[0].setup_itersolve('corexy_stepper_alloc', b'+')
-                if len(self.rails[3].steppers)==2:
+                if len(self.rails[3].steppers) == 2:
                     self.rails[3].steppers[1].setup_itersolve('corexy_stepper_alloc', b'-')
-                if len(self.rails[3].steppers)>2:
-                    raise self.error("Unexpected stepper configuration")
+                if len(self.rails[3].steppers) > 2:
+                    raise config.error("Unexpected stepper configuration")
             else:
                 self.rails[3].steppers[0].setup_itersolve('corexy_stepper_alloc', b'-')
-                if len(self.rails[3].steppers)==2:
+                if len(self.rails[3].steppers) == 2:
                     self.rails[3].steppers[1].setup_itersolve('corexy_stepper_alloc', b'+')
-                if len(self.rails[3].steppers)>2:
-                    raise self.error("Unexpected stepper configuration")
+                if len(self.rails[3].steppers) > 2:
+                    raise config.error("Unexpected stepper configuration")
             self.dc_module = idex_modes.DualCarriages(
                     self.printer, [self.rails[0]], [self.rails[3]], axes=[0],
                     safe_dist=dc_config.getfloat('safe_distance', None, minval=0.))
         for s in self.get_steppers():
             s.set_trapq(toolhead.get_trapq())
+            toolhead.register_step_generator(s.generate_steps)
         self.printer.register_event_handler("stepper_enable:motor_off",
                                                     self._motor_off)
         # Setup boundary checks
@@ -110,13 +113,17 @@ class FracktalHybridCoreXYKinematics:
     def set_position(self, newpos, homing_axes):
         for i, rail in enumerate(self.rails):
             rail.set_position(newpos)
-        for axis_name in homing_axes:
-            axis = "xyz".index(axis_name)
+        for axis in homing_axes:
             if self.dc_module and axis == 0:
                 rail = self.dc_module.get_primary_rail(axis)
             else:
                 rail = self.rails[axis]
             self.limits[axis] = rail.get_range()
+    def clear_homing_state(self, clear_axes):
+        # Called on M18/M84 to mark axes as unhomed
+        for axis, axis_name in enumerate("xyz"):
+            if axis_name in clear_axes:
+                self.limits[axis] = (1.0, -1.0)
     def note_z_not_homed(self):
         # Helper for Safe Z Home
         self.limits[2] = (1.0, -1.0)
