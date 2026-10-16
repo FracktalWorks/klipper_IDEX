@@ -174,12 +174,12 @@ class ShaperCalibrate:
         fz, pz = self._psd(data[:,3], SAMPLING_FREQ, M)
         return CalibrationData(fx, px+py+pz, px, py, pz)
 
-    def process_accelerometer_data(self, data):
+    def process_accelerometer_data(self, name, aclient):
         calibration_data = self.background_process_exec(
-                self.calc_freq_response, (data,))
+                self.calc_freq_response, (aclient,))
         if calibration_data is None:
             raise self.error(
-                    "Internal error processing accelerometer data %s" % (data,))
+                    "Internal error processing accelerometer data %s" % (name,))
         calibration_data.set_numpy(self.numpy)
         return calibration_data
 
